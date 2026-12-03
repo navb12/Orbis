@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { CountryRecord } from './countryData';
 
 export interface GlobeCoordinates {
   /** Latitude in degrees (-90 to +90) */
@@ -14,9 +15,9 @@ export interface DotMatrixEarthConfig {
   latitudeRows?: number;
   /** Maximum dots along the equator (default: 296) */
   maxLongitudeCols?: number;
-  /** Slow automatic rotation speed in rad/s (default: 0.045) */
+  /** Slow automatic rotation speed in rad/s (default: 0.055) */
   autoRotateSpeed?: number;
-  /** Keyboard rotation speed in rad/s (default: 1.25) */
+  /** Keyboard rotation speed in rad/s (default: 1.35) */
   keyboardRotateSpeed?: number;
   /** Pointer drag sensitivity in radians per pixel (default: 0.0055) */
   dragSensitivity?: number;
@@ -28,11 +29,19 @@ export interface DotMatrixEarthConfig {
   initialLat?: number;
 }
 
+export interface GlobePickResult {
+  hitGlobe: boolean;
+  coords: GlobeCoordinates | null;
+  country: CountryRecord | null;
+}
+
 export interface GlobeHandle {
   /** Convert geographic lat/lon to local 3D point on the Earth group */
   latLonToLocalPosition: (lat: number, lon: number, altitudeOffset?: number) => THREE.Vector3;
   /** Focus or smoothly rotate the globe toward target coordinates */
   focusCoordinates: (coords: GlobeCoordinates) => void;
-  /** Reset rotation to initial view */
+  /** Focus and zoom smoothly to a country record */
+  focusCountry: (country: CountryRecord) => void;
+  /** Zoom smoothly back out to full globe view and resume auto-rotation */
   resetView: () => void;
 }

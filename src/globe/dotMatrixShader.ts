@@ -6,6 +6,8 @@ export interface EarthDotMatrixMaterial extends THREE.ShaderMaterial {
     uPixelRatio: { value: number };
     uBasePointSize: { value: number };
     uCameraDistance: { value: number };
+    uHoveredCountryIndex: { value: number };
+    uSelectedCountryIndex: { value: number };
   };
 }
 
@@ -21,6 +23,8 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
       uPixelRatio: { value: 1 },
       uBasePointSize: { value: 4.2 },
       uCameraDistance: { value: 3.55 },
+      uHoveredCountryIndex: { value: 0 },
+      uSelectedCountryIndex: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
@@ -28,10 +32,13 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
       attribute float aIntensity;
       attribute float aSeed;
       attribute float aIsLand;
+      attribute float aCountryIndex;
 
       uniform float uPixelRatio;
       uniform float uBasePointSize;
       uniform float uCameraDistance;
+      uniform float uHoveredCountryIndex;
+      uniform float uSelectedCountryIndex;
 
       varying vec3 vColor;
       varying float vIntensity;
@@ -39,6 +46,7 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
       varying float vIsLand;
       varying float vFacing;
       varying vec3 vLocalPos;
+      varying float vCountryHighlight;
 
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
@@ -52,12 +60,22 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
         vIsLand = aIsLand;
         vLocalPos = position;
 
+        float hasHover = step(0.5, uHoveredCountryIndex);
+        float isHovered = hasHover * (1.0 - step(0.5, abs(aCountryIndex - uHoveredCountryIndex)));
+
+        float hasSelected = step(0.5, uSelectedCountryIndex);
+        float isSelected = hasSelected * (1.0 - step(0.5, abs(aCountryIndex - uSelectedCountryIndex)));
+
+        // 1.0 for hovered, 0.55 for selected, 0.0 otherwise
+        vCountryHighlight = max(isHovered, isSelected * 0.55);
+
         float distScale = uCameraDistance / max(0.5, -mvPosition.z);
-        float pxSize = uBasePointSize * aSize * uPixelRatio * distScale;
+        float highlightSizeBoost = mix(1.0, 1.18, vCountryHighlight);
+        float pxSize = uBasePointSize * aSize * highlightSizeBoost * uPixelRatio * distScale;
 
         // Slightly attenuate dots very close to the horizon so the edge softens cleanly
         float limbScale = mix(0.82, 1.0, smoothstep(-0.02, 0.25, vFacing));
-        gl_PointSize = clamp(pxSize * limbScale, 1.5 * uPixelRatio, 12.0 * uPixelRatio);
+        gl_PointSize = clamp(pxSize * limbScale, 1.5 * uPixelRatio, 13.0 * uPixelRatio);
 
         gl_Position = projectionMatrix * mvPosition;
       }
@@ -71,6 +89,7 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
       varying float vIsLand;
       varying float vFacing;
       varying vec3 vLocalPos;
+      varying float vCountryHighlight;
 
       void main() {
         // Hide rear-hemisphere particles cleanly
@@ -83,7 +102,7 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
         float boxDist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 
         float core = 1.0 - smoothstep(-0.04, 0.09, boxDist);
-        float halo = exp(-max(0.0, boxDist) * 14.0) * 0.32;
+        float halo = exp(-max(0.0, boxDist) * 14.0) * mix(0.32, 0.52, vCountryHighlight);
         float shapeAlpha = clamp(core + halo, 0.0, 1.0);
         if (shapeAlpha < 0.02) discard;
 
@@ -106,6 +125,11 @@ export function createEarthDotMatrixMaterial(): EarthDotMatrixMaterial {
         vec3 litColor =
           baseColor * vIntensity * scanWave +
           vec3(0.45, 0.78, 1.0) * (sweepBand + rowAccent);
+
+        // Luminous cyan-cream highlight for hovered / selected country
+        vec3 highlightTint = vec3(0.78, 0.95, 1.0);
+        litColor = mix(litColor, highlightTint * 1.18, vCountryHighlight * 0.42);
+        litColor *= mix(1.0, 1.38, vCountryHighlight);
 
         // Boost crisp white core on bright LEDs slightly
         litColor *= mix(0.92, 1.18, core);

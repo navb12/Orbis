@@ -4,12 +4,19 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -n client,server -c cyan,green \"npm run dev:client\" \"npm run dev:server\"",
+    "dev:client": "vite",
+    "dev:server": "node server/index.mjs",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/index.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
+    "d3-geo": "^3.1.1",
+    "dotenv": "^17.3.1",
+    "express": "^5.1.0",
+    "cors": "^2.8.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.187.0",
@@ -17,11 +24,15 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/d3-geo": "^3.1.0",
+    "@types/express": "^5.0.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.187.0",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
   }

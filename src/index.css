@@ -12,7 +12,477 @@ body,
   width: 100%;
   height: 100%;
   background-color: #000000;
+  color: #e2e8f0;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.orbis-root {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  background-color: #000000;
+  overflow: hidden;
+}
+
+/* Floating Back-to-globe pill */
+.orbis-floating-back-btn {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(5, 12, 26, 0.84);
+  backdrop-filter: blur(12px);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.orbis-floating-back-btn:hover {
+  background: rgba(12, 26, 52, 0.94);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.orbis-esc-hint {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-size: 10px;
+  color: rgba(186, 230, 253, 0.78);
+}
+
+/* Desktop side panel (slides from right) */
+.orbis-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: min(410px, calc(100vw - 32px));
+  z-index: 30;
+  border-radius: 16px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: rgba(4, 10, 22, 0.86);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
+  display: flex;
+  flex-direction: column;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.orbis-panel--open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.orbis-panel-sheet-handle {
+  display: none;
+}
+
+.orbis-panel-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.orbis-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+.orbis-panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.orbis-flag-img {
+  width: 42px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+}
+
+.orbis-flag-placeholder {
+  width: 42px;
+  height: 28px;
+  border-radius: 5px;
+  background: rgba(30, 58, 138, 0.35);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  flex-shrink: 0;
+}
+
+.orbis-country-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.orbis-country-subtitle {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(148, 163, 184, 0.9);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.orbis-back-btn {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(14, 34, 68, 0.55);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.orbis-back-btn:hover {
+  background: rgba(24, 58, 110, 0.72);
+  border-color: rgba(125, 211, 252, 0.6);
+}
+
+.orbis-panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.28) transparent;
+}
+
+.orbis-section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.1);
+}
+
+.orbis-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.orbis-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.orbis-section-head h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+
+.orbis-updated-badge {
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.82);
+}
+
+.orbis-facts-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.orbis-facts-grid dt {
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.8);
+  margin-bottom: 2px;
+}
+
+.orbis-facts-grid dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f1f5f9;
+  word-break: break-word;
+}
+
+.orbis-fact-wide {
+  grid-column: 1 / -1;
+}
+
+.orbis-weather-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(12, 28, 56, 0.45);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+}
+
+.orbis-weather-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.orbis-weather-temp {
+  font-size: 28px;
+  font-weight: 700;
+  color: #f0f9ff;
+  line-height: 1;
+}
+
+.orbis-weather-cond {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e0f2fe;
+}
+
+.orbis-weather-loc {
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.85);
+  margin-top: 2px;
+}
+
+.orbis-weather-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(56, 189, 248, 0.12);
+  font-size: 11.5px;
+  color: rgba(203, 213, 225, 0.88);
+}
+
+.orbis-summary-text {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(226, 232, 240, 0.92);
+}
+
+.orbis-ext-link {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.orbis-ext-link:hover {
+  text-decoration: underline;
+}
+
+.orbis-stats-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.orbis-stat-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 28, 56, 0.4);
+  border: 1px solid rgba(56, 189, 248, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.orbis-stat-label {
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.86);
+}
+
+.orbis-stat-val {
+  font-size: 16px;
+  font-weight: 650;
+  color: #f0f9ff;
+}
+
+.orbis-news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.orbis-news-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: rgba(10, 22, 46, 0.48);
+  border: 1px solid rgba(56, 189, 248, 0.12);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.orbis-news-link:hover {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(16, 36, 72, 0.65);
+}
+
+.orbis-news-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: #f1f5f9;
+}
+
+.orbis-news-meta {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.88);
+}
+
+.orbis-muted-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(148, 163, 184, 0.85);
+}
+
+/* Skeleton loading */
+.orbis-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.orbis-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(30, 58, 138, 0.25) 0%,
+    rgba(56, 189, 248, 0.22) 50%,
+    rgba(30, 58, 138, 0.25) 100%
+  );
+  background-size: 200% 100%;
+  animation: orbisShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes orbisShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.orbis-section-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  font-size: 12px;
+  color: #fecaca;
+}
+
+.orbis-retry-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.45);
+  color: #fee2e2;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.orbis-retry-btn:hover {
+  background: rgba(153, 27, 27, 0.65);
+}
+
+/* Mobile bottom sheet */
+@media (max-width: 767px) {
+  .orbis-floating-back-btn {
+    top: 12px;
+    left: 12px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .orbis-esc-hint {
+    display: none;
+  }
+
+  .orbis-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 56dvh;
+    border-radius: 18px 18px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    transform: translateY(105%);
+  }
+
+  .orbis-panel--open {
+    transform: translateY(0);
+  }
+
+  .orbis-panel-sheet-handle {
+    display: block;
+    width: 38px;
+    height: 4px;
+    margin: 9px auto 0;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.4);
+  }
+
+  .orbis-panel-header {
+    padding: 12px 16px 12px;
+  }
+
+  .orbis-country-subtitle {
+    max-width: 170px;
+  }
+
+  .orbis-panel-scroll {
+    padding: 12px 16px 18px;
+  }
 }

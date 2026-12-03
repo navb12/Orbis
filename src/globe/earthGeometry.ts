@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { latLonToVector3 } from './coordinates';
+import { findCountryAt } from './countryData';
 import { fbm2D, getEarthMaskSampler } from './earthMask';
 
 export interface EarthDotMatrixBuildOptions {
@@ -48,6 +49,7 @@ export function buildEarthDotMatrixGeometry({
   const intensities: number[] = [];
   const seeds: number[] = [];
   const isLandAttr: number[] = [];
+  const countryIndices: number[] = [];
 
   const tmpPos = new THREE.Vector3();
   const tmpNorm = new THREE.Vector3();
@@ -77,6 +79,7 @@ export function buildEarthDotMatrixGeometry({
       tmpNorm.copy(tmpPos).normalize();
 
       const { isLand, coastalFactor } = mask.sample(latDeg, lonDeg);
+      const matchedCountry = isLand ? findCountryAt(latDeg, lonDeg) : null;
 
       const dotHash = hash3D(row * 13 + 7, col * 19 + 3, row ^ col);
       const streakHash = hash3D(row, Math.floor(col / 3), 91);
@@ -196,6 +199,7 @@ export function buildEarthDotMatrixGeometry({
       intensities.push(intensity);
       seeds.push(dotHash);
       isLandAttr.push(isLand ? 1.0 : 0.0);
+      countryIndices.push(matchedCountry ? matchedCountry.index : 0);
     }
   }
 
@@ -207,6 +211,7 @@ export function buildEarthDotMatrixGeometry({
   geometry.setAttribute('aIntensity', new THREE.Float32BufferAttribute(intensities, 1));
   geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
   geometry.setAttribute('aIsLand', new THREE.Float32BufferAttribute(isLandAttr, 1));
+  geometry.setAttribute('aCountryIndex', new THREE.Float32BufferAttribute(countryIndices, 1));
   geometry.computeBoundingSphere();
 
   return geometry;
