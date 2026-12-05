@@ -23,6 +23,12 @@ pnpm-debug.log*
 .vite/
 *.local
 
+# Chat SQLite database
+server/data/
+*.db
+*.db-wal
+*.db-shm
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

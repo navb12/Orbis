@@ -28,6 +28,7 @@ import {
 import { buildEarthDotMatrixGeometry, buildOrbitalGuidesGeometry } from './earthGeometry';
 import { PinManager } from './PinManager';
 import type { DotMatrixEarthConfig, GlobeCoordinates, GlobeHandle, GlobePickResult } from './types';
+import type { GlobeLayoutMetrics } from '../layout/layoutManager';
 
 export interface GlobeMotionState {
   yaw: number;
@@ -46,6 +47,10 @@ export interface GlobeMotionState {
   /** True while a country is selected/focused (pauses auto-rotation) */
   isCountryFocused: boolean;
   cameraCtrl: CameraControllerState;
+  /** Live target layout metrics (read directly in useFrame at 60fps) */
+  layoutMetrics: GlobeLayoutMetrics;
+  /** Layout resolver for focused mode before React state commits */
+  getFocusedLayoutMetrics?: () => GlobeLayoutMetrics;
 }
 
 export interface DotMatrixEarthInternalControls {
@@ -183,6 +188,16 @@ export const DotMatrixEarth = forwardRef<GlobeHandle, DotMatrixEarthProps>(funct
   const onZoomCompleteRef = useRef(onZoomComplete);
   onZoomCompleteRef.current = onZoomComplete;
 
+  const lastAppliedViewRef = useRef({ w: 0, h: 0, ox: Number.NaN, oy: Number.NaN });
+
+  useEffect(() => {
+    return () => {
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.clearViewOffset();
+      }
+    };
+  }, [camera]);
+
   // Expose fast raycasting & camera transition controls to EarthCanvas
   useEffect(() => {
     const controls: DotMatrixEarthInternalControls = {
@@ -222,7 +237,15 @@ export const DotMatrixEarth = forwardRef<GlobeHandle, DotMatrixEarthProps>(funct
       focusCountry: (country: CountryRecord, cb?: () => void) => {
         const state = motionRef.current;
         const aspect = size.width / Math.max(1, size.height);
-        const targetDist = computeCountryZoomDistance(country, CAMERA_FOV_DEG, aspect);
+        const focusedMetrics = state.getFocusedLayoutMetrics?.() ?? state.layoutMetrics;
+        const targetDist = computeCountryZoomDistance(
+          country,
+          CAMERA_FOV_DEG,
+          aspect,
+          focusedMetrics.freeWidthPx,
+          focusedMetrics.freeHeightPx,
+          size.height
+        );
 
         state.velYaw = 0;
         state.velPitch = 0;
@@ -327,19 +350,74 @@ export const DotMatrixEarth = forwardRef<GlobeHandle, DotMatrixEarthProps>(funct
     const tanHalf = Math.tan(halfFovRad);
     const restingCamZ = computeRestingCameraDistance(radius, CAMERA_FOV_DEG, aspect);
 
-    // 1. Advance spherical camera transition if active
-    const trStep = stepCameraTransition(state.cameraCtrl, dt, MAX_PITCH, scratch.slerpDir);
+    const targetOffsetX = state.isCountryFocused ? state.layoutMetrics.viewOffsetX : 0;
+    const targetOffsetY = state.isCountryFocused ? state.layoutMetrics.viewOffsetY : 0;
+
+    // 1. Advance spherical camera transition if active (animating viewOffset alongside zoom)
+    const trStep = stepCameraTransition(
+      state.cameraCtrl,
+      dt,
+      MAX_PITCH,
+      scratch.slerpDir,
+      targetOffsetX,
+      targetOffsetY
+    );
     if (trStep) {
       state.pitch = trStep.pitch;
       state.yaw = trStep.yaw;
       state.autoBlend = 0;
-    } else if (state.cameraCtrl.focusedDistance === null) {
-      // Smoothly track responsive resting camera distance on resize when not focused
-      state.cameraCtrl.currentDistance = THREE.MathUtils.lerp(
-        state.cameraCtrl.currentDistance,
-        restingCamZ,
-        1 - Math.exp(-8 * dt)
+    } else {
+      if (state.cameraCtrl.focusedDistance === null) {
+        // Smoothly track responsive resting camera distance on resize when not focused
+        state.cameraCtrl.currentDistance = THREE.MathUtils.lerp(
+          state.cameraCtrl.currentDistance,
+          restingCamZ,
+          1 - Math.exp(-8 * dt)
+        );
+      }
+      // Smoothly converge viewOffset on chat collapse/expand, mobile sheet snap/drag, or resize
+      const offsetAlpha = 1 - Math.exp(-10 * dt);
+      state.cameraCtrl.viewOffsetX = THREE.MathUtils.lerp(
+        state.cameraCtrl.viewOffsetX,
+        targetOffsetX,
+        offsetAlpha
       );
+      state.cameraCtrl.viewOffsetY = THREE.MathUtils.lerp(
+        state.cameraCtrl.viewOffsetY,
+        targetOffsetY,
+        offsetAlpha
+      );
+    }
+
+    if (Math.abs(state.cameraCtrl.viewOffsetX - targetOffsetX) < 0.08) {
+      state.cameraCtrl.viewOffsetX = targetOffsetX;
+    }
+    if (Math.abs(state.cameraCtrl.viewOffsetY - targetOffsetY) < 0.08) {
+      state.cameraCtrl.viewOffsetY = targetOffsetY;
+    }
+
+    if (camera instanceof THREE.PerspectiveCamera && size.width > 0 && size.height > 0) {
+      const ox = state.cameraCtrl.viewOffsetX;
+      const oy = state.cameraCtrl.viewOffsetY;
+      const prevView = lastAppliedViewRef.current;
+      const changed =
+        prevView.w !== size.width ||
+        prevView.h !== size.height ||
+        Math.abs(prevView.ox - ox) > 0.05 ||
+        Math.abs(prevView.oy - oy) > 0.05;
+
+      if (changed) {
+        prevView.w = size.width;
+        prevView.h = size.height;
+        prevView.ox = ox;
+        prevView.oy = oy;
+
+        if (Math.abs(ox) < 0.05 && Math.abs(oy) < 0.05) {
+          camera.clearViewOffset();
+        } else {
+          camera.setViewOffset(size.width, size.height, ox, oy, size.width, size.height);
+        }
+      }
     }
 
     const activeCamZ = state.cameraCtrl.currentDistance;

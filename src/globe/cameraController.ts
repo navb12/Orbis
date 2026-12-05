@@ -11,6 +11,8 @@ export interface CameraTransition {
   targetDir: THREE.Vector3;
   startDistance: number;
   targetDistance: number;
+  startViewOffsetX: number;
+  startViewOffsetY: number;
   isResettingToGlobe: boolean;
   onComplete?: () => void;
 }
@@ -20,18 +22,24 @@ export interface CameraControllerState {
   currentDistance: number;
   /** Target distance when focused on a country, or null in free globe mode */
   focusedDistance: number | null;
+  /** Current horizontal PerspectiveCamera view offset in CSS pixels */
+  viewOffsetX: number;
+  /** Current vertical PerspectiveCamera view offset in CSS pixels */
+  viewOffsetY: number;
   /** Active spherical slerp transition */
   transition: CameraTransition;
 }
 
 const DEFAULT_TRANSITION_DURATION = 1.2; // ~1.2s per spec
 const MIN_ZOOM_DISTANCE = 1.48;
-const MAX_ZOOM_DISTANCE = 3.1;
+const MAX_ZOOM_DISTANCE = 3.45;
 
 export function createCameraControllerState(initialDistance = 3.55): CameraControllerState {
   return {
     currentDistance: initialDistance,
     focusedDistance: null,
+    viewOffsetX: 0,
+    viewOffsetY: 0,
     transition: {
       active: false,
       elapsed: 0,
@@ -40,6 +48,8 @@ export function createCameraControllerState(initialDistance = 3.55): CameraContr
       targetDir: new THREE.Vector3(0, 0, 1),
       startDistance: initialDistance,
       targetDistance: initialDistance,
+      startViewOffsetX: 0,
+      startViewOffsetY: 0,
       isResettingToGlobe: false,
     },
   };
@@ -62,14 +72,27 @@ export function computeRestingCameraDistance(radius: number, fovDeg: number, asp
 export function computeCountryZoomDistance(
   country: CountryRecord,
   fovDeg: number,
-  aspect: number
+  aspect: number,
+  freeWidthPx?: number,
+  freeHeightPx?: number,
+  fullHeightPx?: number
 ): number {
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
-  const effectiveAspect = Math.min(1, aspect * 0.95);
+  let effectiveScale = Math.min(1, aspect * 0.95);
+  if (
+    freeWidthPx !== undefined &&
+    freeHeightPx !== undefined &&
+    fullHeightPx !== undefined &&
+    fullHeightPx > 0
+  ) {
+    const widthScale = (freeWidthPx / fullHeightPx) * 0.92;
+    const heightScale = (freeHeightPx / fullHeightPx) * 0.92;
+    effectiveScale = Math.max(0.32, Math.min(1, widthScale, heightScale));
+  }
   const sinA = Math.sin(country.angularRadiusRad);
   const cosA = Math.cos(country.angularRadiusRad);
 
-  const fitDist = cosA + (sinA * 1.48) / (tanHalf * effectiveAspect);
+  const fitDist = cosA + (sinA * 1.48) / (tanHalf * effectiveScale);
   return THREE.MathUtils.clamp(fitDist, MIN_ZOOM_DISTANCE, MAX_ZOOM_DISTANCE);
 }
 
@@ -161,6 +184,8 @@ export function startCameraFocusTransition(
   ctrl.transition.duration = duration;
   ctrl.transition.startDistance = ctrl.currentDistance;
   ctrl.transition.targetDistance = targetDistance;
+  ctrl.transition.startViewOffsetX = ctrl.viewOffsetX;
+  ctrl.transition.startViewOffsetY = ctrl.viewOffsetY;
   ctrl.transition.isResettingToGlobe = false;
   ctrl.transition.onComplete = onComplete;
   ctrl.focusedDistance = targetDistance;
@@ -187,6 +212,8 @@ export function startCameraResetTransition(
   ctrl.transition.duration = duration;
   ctrl.transition.startDistance = ctrl.currentDistance;
   ctrl.transition.targetDistance = restingDistance;
+  ctrl.transition.startViewOffsetX = ctrl.viewOffsetX;
+  ctrl.transition.startViewOffsetY = ctrl.viewOffsetY;
   ctrl.transition.isResettingToGlobe = true;
   ctrl.transition.onComplete = onComplete;
   ctrl.focusedDistance = null;
@@ -200,7 +227,9 @@ export function stepCameraTransition(
   ctrl: CameraControllerState,
   dt: number,
   maxPitchRad: number,
-  dirScratch: THREE.Vector3
+  dirScratch: THREE.Vector3,
+  targetViewOffsetX = 0,
+  targetViewOffsetY = 0
 ): { pitch: number; yaw: number; completed: boolean } | null {
   const tr = ctrl.transition;
   if (!tr.active) return null;
@@ -212,6 +241,8 @@ export function stepCameraTransition(
   slerpUnitVectors(tr.startDir, tr.targetDir, easedT, dirScratch);
   const { pitch, yaw } = viewDirectionToOrientation(dirScratch, maxPitchRad);
   ctrl.currentDistance = THREE.MathUtils.lerp(tr.startDistance, tr.targetDistance, easedT);
+  ctrl.viewOffsetX = THREE.MathUtils.lerp(tr.startViewOffsetX, targetViewOffsetX, easedT);
+  ctrl.viewOffsetY = THREE.MathUtils.lerp(tr.startViewOffsetY, targetViewOffsetY, easedT);
 
   const completed = rawT >= 1;
   if (completed) {

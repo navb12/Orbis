@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { CountryRecord } from '../globe';
-import { useCountryData } from '../hooks/useCountryData';
+import { useCountryData, type UseCountryDataResult } from '../hooks/useCountryData';
 
 interface CountryPanelProps {
   country: CountryRecord | null;
   onClose: () => void;
+  /** Optional shared data hook result to avoid duplicate fetching across mobile tabs */
+  countryData?: UseCountryDataResult;
+  /** When true, renders only the scrollable info sections (used inside mobile bottom sheet) */
+  embedded?: boolean;
 }
 
 function formatNumberCompact(num: number | null): string {
@@ -74,7 +78,8 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-export function CountryPanel({ country, onClose }: CountryPanelProps) {
+export function CountryPanel({ country, onClose, countryData, embedded = false }: CountryPanelProps) {
+  const internalData = useCountryData(countryData ? null : country);
   const {
     basics,
     summary,
@@ -86,7 +91,7 @@ export function CountryPanel({ country, onClose }: CountryPanelProps) {
     retryWeather,
     retryNews,
     retryStats,
-  } = useCountryData(country);
+  } = countryData ?? internalData;
 
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -101,51 +106,8 @@ export function CountryPanel({ country, onClose }: CountryPanelProps) {
   const isOpen = country !== null;
   const basicsData = basics.data;
 
-  return (
-    <aside
-      className={`orbis-panel ${isOpen ? 'orbis-panel--open' : ''}`}
-      aria-hidden={!isOpen}
-      aria-label={country ? `${country.name} information panel` : 'Country information panel'}
-    >
-      <div className="orbis-panel-sheet-handle" aria-hidden="true" />
-
-      {country && (
-        <div className="orbis-panel-inner">
-          {/* Header */}
-          <header className="orbis-panel-header">
-            <div className="orbis-panel-title-group">
-              {basicsData?.flagUrl ? (
-                <img
-                  src={basicsData.flagUrl}
-                  alt={basicsData.flagAlt}
-                  className="orbis-flag-img"
-                />
-              ) : (
-                <div className="orbis-flag-placeholder" aria-hidden="true" />
-              )}
-              <div>
-                <h2 className="orbis-country-title">{basicsData?.name ?? country.name}</h2>
-                <p className="orbis-country-subtitle">
-                  {basicsData
-                    ? [basicsData.subregion || basicsData.region, basicsData.officialName]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : `${country.centroid.lat.toFixed(1)}°, ${country.centroid.lon.toFixed(1)}°`}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="orbis-back-btn"
-              onClick={onClose}
-              title="Back to globe (Esc)"
-            >
-              Back to globe
-            </button>
-          </header>
-
-          <div className="orbis-panel-scroll">
+  const sectionsContent = country ? (
+    <div className="orbis-panel-scroll">
             {/* 1. Basics */}
             <section className="orbis-section">
               <div className="orbis-section-head">
@@ -379,6 +341,54 @@ export function CountryPanel({ country, onClose }: CountryPanelProps) {
               )}
             </section>
           </div>
+  ) : null;
+
+  if (embedded) {
+    return sectionsContent;
+  }
+
+  return (
+    <aside
+      className={`orbis-panel ${isOpen ? 'orbis-panel--open' : ''}`}
+      aria-hidden={!isOpen}
+      aria-label={country ? `${country.name} information panel` : 'Country information panel'}
+    >
+      {country && (
+        <div className="orbis-panel-inner">
+          <header className="orbis-panel-header">
+            <div className="orbis-panel-title-group">
+              {basicsData?.flagUrl ? (
+                <img
+                  src={basicsData.flagUrl}
+                  alt={basicsData.flagAlt}
+                  className="orbis-flag-img"
+                />
+              ) : (
+                <div className="orbis-flag-placeholder" aria-hidden="true" />
+              )}
+              <div>
+                <h2 className="orbis-country-title">{basicsData?.name ?? country.name}</h2>
+                <p className="orbis-country-subtitle">
+                  {basicsData
+                    ? [basicsData.subregion || basicsData.region, basicsData.officialName]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : `${country.centroid.lat.toFixed(1)}°, ${country.centroid.lon.toFixed(1)}°`}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="orbis-back-btn"
+              onClick={onClose}
+              title="Back to globe (Esc)"
+            >
+              Back to globe
+            </button>
+          </header>
+
+          {sectionsContent}
         </div>
       )}
     </aside>

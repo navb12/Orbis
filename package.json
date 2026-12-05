@@ -13,12 +13,14 @@
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
+    "cors": "^2.8.5",
     "d3-geo": "^3.1.1",
     "dotenv": "^17.3.1",
     "express": "^5.1.0",
-    "cors": "^2.8.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"

@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import { SwrCache } from './cache.mjs';
+import { createChatServer } from './chat.mjs';
 import {
   fetchCapitalWeather,
   fetchCountryBasics,
@@ -165,6 +167,12 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`Orbis API proxy listening on http://localhost:${PORT}`);
+const httpServer = http.createServer(app);
+createChatServer({
+  httpServer,
+  corsOrigin: CLIENT_ORIGIN,
+});
+
+httpServer.listen(PORT, () => {
+  console.log(`Orbis API & WebSocket chat server listening on http://localhost:${PORT}`);
 });

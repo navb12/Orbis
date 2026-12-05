@@ -5,11 +5,14 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { chatStore, deriveCountryRoomId } from '../chat/chatStore';
+import { computeGlobeLayoutMetrics, type GlobeLayoutMetrics } from '../layout/layoutManager';
 import { createCameraControllerState } from './cameraController';
 import type { CountryRecord } from './countryData';
 import {
@@ -24,6 +27,8 @@ export interface EarthCanvasProps {
   config?: DotMatrixEarthConfig;
   className?: string;
   selectedCountry?: CountryRecord | null;
+  layoutMetricsRef?: MutableRefObject<GlobeLayoutMetrics>;
+  getFocusedLayoutMetrics?: () => GlobeLayoutMetrics;
   onCountrySelect?: (country: CountryRecord) => void;
   onClearSelection?: () => void;
   /** Optional React Three Fiber children rendered inside the rotating Earth group */
@@ -47,7 +52,16 @@ function isEditableElement(target: EventTarget | null): boolean {
  * and floating pin/hover labels without React re-renders during animation frames.
  */
 export const EarthCanvas = forwardRef<GlobeHandle, EarthCanvasProps>(function EarthCanvas(
-  { config, className, selectedCountry = null, onCountrySelect, onClearSelection, children },
+  {
+    config,
+    className,
+    selectedCountry = null,
+    layoutMetricsRef,
+    getFocusedLayoutMetrics,
+    onCountrySelect,
+    onClearSelection,
+    children,
+  },
   ref
 ) {
   const dragSensitivity = config?.dragSensitivity ?? 0.0055;
@@ -57,6 +71,7 @@ export const EarthCanvas = forwardRef<GlobeHandle, EarthCanvasProps>(function Ea
   const containerRef = useRef<HTMLDivElement>(null);
   const hoverTooltipRef = useRef<HTMLDivElement>(null);
   const pinLabelRef = useRef<HTMLDivElement>(null);
+  const pinPresenceRef = useRef<HTMLSpanElement>(null);
   const internalControlsRef = useRef<DotMatrixEarthInternalControls | null>(null);
   const globeHandleRef = useRef<GlobeHandle | null>(null);
   const oceanHintTimerRef = useRef<number | null>(null);
@@ -103,7 +118,40 @@ export const EarthCanvas = forwardRef<GlobeHandle, EarthCanvasProps>(function Ea
     },
     isCountryFocused: false,
     cameraCtrl: createCameraControllerState(3.55),
+    layoutMetrics:
+      layoutMetricsRef?.current ??
+      computeGlobeLayoutMetrics({
+        viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
+        viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 720,
+        hasSelectedCountry: Boolean(selectedCountry),
+        chatCollapsed: false,
+        mobileSnap: 'half',
+      }),
+    getFocusedLayoutMetrics,
   });
+
+  // Keep motionRef synced with the external layoutMetricsRef without triggering R3F re-renders
+  if (layoutMetricsRef) {
+    motionRef.current.layoutMetrics = layoutMetricsRef.current;
+  }
+  motionRef.current.getFocusedLayoutMetrics = getFocusedLayoutMetrics;
+
+  // Update the pin's live online count directly in the DOM so chat presence updates stay 60fps
+  useEffect(() => {
+    const span = pinPresenceRef.current;
+    if (!span) return;
+    const targetRoomId = selectedCountry
+      ? deriveCountryRoomId(selectedCountry.isoNumeric, selectedCountry.name, selectedCountry.id)
+      : null;
+
+    return chatStore.subscribePresence((roomId, count) => {
+      if (!targetRoomId || roomId !== targetRoomId || count <= 0) {
+        span.textContent = '';
+      } else {
+        span.textContent = ` · ${count} online`;
+      }
+    });
+  }, [selectedCountry]);
 
   const handleBackToGlobe = useCallback(() => {
     setIsZooming(false);
@@ -514,9 +562,19 @@ export const EarthCanvas = forwardRef<GlobeHandle, EarthCanvasProps>(function Ea
           whiteSpace: 'nowrap',
           boxShadow: '0 0 14px rgba(56, 189, 248, 0.35)',
           zIndex: 14,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '2px',
         }}
       >
-        {selectedCountry?.name ?? ''}
+        <span>{selectedCountry?.name ?? ''}</span>
+        <span
+          ref={pinPresenceRef}
+          style={{
+            color: '#7dd3fc',
+            fontWeight: 500,
+          }}
+        />
       </div>
 
       {/* Subtle ocean-click hint */}
